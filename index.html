@@ -41,6 +41,7 @@ dialog input{width:100%;margin:6px 0}
 #down{background:var(--folder);color:#3a2a00}
 #frame{flex:1;border:0;width:100%;background:#fff}
 dialog::backdrop{background:#000a}
+#del{display:none;background:#c93434;color:#fff}.admin #del{display:block}
 </style></head><body><main>
 <h1>Kisi-kisi ASAS 26</h1>
 <div class="bar"><input id="q" type="search" placeholder="Cari di folder ini" aria-label="Cari">
@@ -57,7 +58,7 @@ dialog::backdrop{background:#000a}
 <dialog id="sdlg"><h2>Pengaturan</h2><input id="name" maxlength="60" placeholder="Nama website" aria-label="Nama website">
 <input id="link" type="url" placeholder="Link folder Drive (opsional)"><p id="sm" role="status"></p>
 <button id="save">Simpan</button> <button id="sx">Tutup</button></dialog>
-<dialog id="pv"><header><strong id="pname"></strong><a id="down" target="_blank" rel="noopener">Unduh</a><a id="open" target="_blank" rel="noopener">Buka</a><button id="px">Tutup</button></header>
+<dialog id="pv"><header><strong id="pname"></strong><a id="down" target="_blank" rel="noopener">Unduh</a><a id="open" target="_blank" rel="noopener">Buka</a><button id="del">Hapus</button><button id="px">Tutup</button></header>
 <iframe id="frame" title="Preview file" allow="autoplay"></iframe></dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -85,8 +86,17 @@ async function load(){
 }
 $('q').oninput=render;
 $('view').onclick=()=>$('view').textContent=$('list').classList.toggle('rows')?'Kotak':'Daftar';
-let pass='',folderId='';
+let pass='',folderId='',shownFile;
+$('del').onclick=async()=>{
+  const f=shownFile,cur=path.at(-1);
+  if(!confirm('Hapus "'+f.name+'"? File dipindahkan ke Sampah Google Drive.'))return;
+  $('del').disabled=true;
+  try{await post('/api/upload',{password:pass,remove:f.id,id:cur.id,sig:cur.sig});$('pv').close();$('toast').textContent='File dihapus.';load()}
+  catch(e){alert('Gagal menghapus: '+e.message)}
+  $('del').disabled=false;
+};
 function preview(f){
+  shownFile=f;
   const native=f.mimeType.match(/vnd\.google-apps\.(document|spreadsheet|presentation)$/);
   $('pname').textContent=f.name;
   $('frame').src=`https://drive.google.com/file/d/${f.id}/preview`;
