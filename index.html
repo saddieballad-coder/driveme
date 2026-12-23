@@ -21,7 +21,10 @@ nav button{background:none;padding:4px 6px;color:var(--blue)}
 .item:hover{box-shadow:0 0 0 2px var(--blue)}
 .folder{background:var(--folder);color:#3a2a00;border-top-left-radius:0}
 .folder::before{content:"";position:absolute;left:0;top:-10px;width:45%;height:10px;background:var(--folder);border-radius:10px 10px 0 0}
-.type{align-self:flex-start;font-size:12px;font-weight:800;color:#fff;background:var(--c,#66709a);padding:2px 8px;border-radius:5px}
+.type{align-self:center;position:relative;width:52px;height:66px;flex:none;background:var(--c,#66709a);border-radius:6px;clip-path:polygon(0 0,68% 0,100% 25%,100% 100%,0 100%);display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;color:#fff;font-size:11px;font-weight:800}
+.type::before{content:"";position:absolute;top:0;right:0;width:32%;height:25%;background:#fff8;border-bottom-left-radius:5px}
+.type::after{content:"";position:absolute;left:12px;right:12px;top:22px;height:14px;background:repeating-linear-gradient(#fffc 0 2px,transparent 2px 6px)}
+.rows .type{width:34px;height:44px;font-size:8px;padding-bottom:5px;align-self:flex-start}.rows .type::after{display:none}
 small{color:var(--mute)}.folder small{color:#6b5100}
 #list.rows{grid-template-columns:1fr}.rows .item{min-height:0}
 dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(420px,92vw);padding:22px}
@@ -33,16 +36,19 @@ dialog input{width:100%;margin:6px 0}
 <nav id="crumb" aria-label="Lokasi"></nav>
 <p id="msg" role="status"></p><div id="list"></div>
 </main>
-<dialog id="dlg"><h2>Ganti folder Drive</h2>
+<dialog id="dlg"><h2>Pengaturan</h2>
 <input id="pw" type="password" placeholder="Kata sandi admin">
+<input id="name" maxlength="60" placeholder="Nama baru, misal Second Midterm 26/27" aria-label="Nama website">
 <input id="link" type="url" placeholder="https://drive.google.com/drive/folders/...">
 <p id="am" role="status"></p>
-<button id="save">Simpan folder</button> <button id="close">Tutup</button></dialog>
+<input id="file" type="file" aria-label="File untuk diunggah">
+<button id="up">Upload ke folder ini</button>
+<button id="save">Simpan</button> <button id="close">Tutup</button></dialog>
 <script>
 const $=id=>document.getElementById(id);
 const FOLDER='application/vnd.google-apps.folder';
 let path=[{name:'Beranda'}],files=[],seq=0;
-const kind=m=>/pdf/.test(m)?['PDF','#d63b3b']:/sheet|excel/.test(m)?['Sheet','#15844b']:/presentation|powerpoint/.test(m)?['Slide','#b76400']:/word|document/.test(m)?['Dokumen','#2b50d8']:/^image/.test(m)?['Gambar','#8b3fc7']:/^video/.test(m)?['Video','#b02e6b']:['File','#66709a'];
+const kind=m=>/pdf/.test(m)?['PDF','#d63b3b']:/sheet|excel/.test(m)?['XLS','#15844b']:/presentation|powerpoint/.test(m)?['PPT','#b76400']:/word|document/.test(m)?['DOC','#2b50d8']:/^image/.test(m)?['IMG','#8b3fc7']:/^video/.test(m)?['VID','#b02e6b']:['FILE','#66709a'];
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function render(){
   const term=$('q').value.toLowerCase(),shown=files.filter(f=>f.name.toLowerCase().includes(term));
@@ -50,7 +56,7 @@ function render(){
     const dir=f.mimeType===FOLDER,e=el(dir?'button':'a','','item'+(dir?' folder':''));
     if(dir)e.onclick=()=>{path.push(f);load()};
     else{e.href=f.webViewLink;e.target='_blank';e.rel='noopener';const [n,c]=kind(f.mimeType),t=el('span',n,'type');t.style.setProperty('--c',c);e.append(t)}
-    const info=f.size?(f.size/1048576).toFixed(1)+' MB':dir?'Folder':new Date(f.modifiedTime).toLocaleDateString('id-ID');
+    const info=f.size?(f.size<1048576?Math.max(1,Math.round(f.size/1024))+' KB':(f.size/1048576).toFixed(1)+' MB'):dir?'Folder':new Date(f.modifiedTime).toLocaleDateString('id-ID');
     e.append(el('span',f.name),el('small',info));return e}));
   $('msg').textContent=shown.length?'':term?'Tidak ada yang cocok. Coba kata lain.':'Folder ini kosong.';
 }
@@ -59,7 +65,7 @@ async function load(){
   $('crumb').replaceChildren(...path.flatMap((p,i)=>{const b=el('button',p.name);b.onclick=()=>{path=path.slice(0,i+1);load()};return i?[el('span','/'),b]:[b]}));
   try{
     const r=await fetch('/api/files'+(cur.id?`?id=${cur.id}&sig=${cur.sig}`:'')),d=await r.json();
-    if(n!==seq)return;if(!r.ok)throw Error(d.error);files=d.files;render();
+    if(n!==seq)return;if(!r.ok)throw Error(d.error);files=d.files;if(d.title){document.title=d.title;document.querySelector('h1').textContent=d.title}render();
   }catch(e){if(n===seq)$('msg').textContent='Gagal memuat: '+e.message}
 }
 $('q').oninput=render;
@@ -68,10 +74,26 @@ $('adm').onclick=()=>$('dlg').showModal();$('close').onclick=()=>$('dlg').close(
 $('save').onclick=async()=>{
   $('am').textContent='Menyimpan…';
   try{
-    const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value,link:$('link').value.trim()})}),d=await r.json();
+    const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value,link:$('link').value.trim(),title:$('name').value})}),d=await r.json();
     if(!r.ok)throw Error(d.error);
-    $('am').textContent='Folder disimpan.';$('pw').value='';path=[{name:'Beranda'}];load();
+    $('am').textContent='Tersimpan.';$('pw').value='';path=[{name:'Beranda'}];load();
   }catch(e){$('am').textContent=e.message}
+};
+$('up').onclick=()=>{
+  const f=$('file').files[0],cur=path.at(-1);
+  if(!f)return $('am').textContent='Pilih file dulu.';
+  if(f.size>3*1048576)return $('am').textContent='Maksimal 3 MB. File besar unggah lewat Google Drive.';
+  const rd=new FileReader();
+  rd.onload=async()=>{
+    $('up').disabled=true;$('am').textContent='Mengunggah…';
+    try{
+      const r=await fetch('/api/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value,name:f.name,type:f.type,data:rd.result.split(',')[1],id:cur.id,sig:cur.sig})}),d=await r.json();
+      if(!r.ok)throw Error(d.error);
+      $('am').textContent='File terunggah.';$('file').value='';load();
+    }catch(e){$('am').textContent=e.message}
+    $('up').disabled=false;
+  };
+  rd.readAsDataURL(f);
 };
 load();
 </script></body></html>
