@@ -16,3 +16,4 @@ export async function getRoot() {
 }
 export const sign = (root, id) =>
   crypto.createHmac('sha256', process.env.ADMIN_PASSWORD || '').update(`${root}:${id}`).digest('hex');
+export const getTitle = async () => (url ? await redis(['GET', 'title']) : null);

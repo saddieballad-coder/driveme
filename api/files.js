@@ -1,4 +1,4 @@
-import { getRoot, sign } from './_lib.js';
+import { getRoot, getTitle, sign } from './_lib.js';
 
 export default async function handler(req, res) {
   try {
@@ -30,7 +30,7 @@ export default async function handler(req, res) {
     for (const f of files)
       if (f.mimeType === 'application/vnd.google-apps.folder') f.sig = sign(root, f.id);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ files });
+    res.json({ files, title: await getTitle() });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
