@@ -11,6 +11,7 @@ export default async function handler(req, res) {
       await new Promise(r => setTimeout(r, 1500));
       return res.status(401).json({ error: 'Kata sandi salah.' });
     }
+    if (req.body.check) return res.json({ ok: true });
     const name = String(title || '').trim().slice(0, 60);
     const m = String(link || '').match(/^https:\/\/drive\.google\.com\/.*(?:folders\/|[?&]id=)([\w-]{10,})/);
     if (link && !m) return res.status(400).json({ error: 'Tempel link folder drive.google.com (bukan link pendek).' });

@@ -30,7 +30,7 @@ export default async function handler(req, res) {
     for (const f of files)
       if (f.mimeType === 'application/vnd.google-apps.folder') f.sig = sign(root, f.id);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ files, title: await getTitle() });
+    res.json({ files, folder: id, title: await getTitle() });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
